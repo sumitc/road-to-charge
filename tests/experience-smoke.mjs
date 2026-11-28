@@ -10,8 +10,10 @@
  * photo-source disclosure on result cards.
  */
 import { chromium } from 'playwright-core';
+import fs from 'node:fs/promises';
 
 const BASE_URL = process.env.BASE_URL ?? 'https://ampo.vercel.app';
+const networkStats = JSON.parse(await fs.readFile('src/data/network-stats.generated.json', 'utf8'));
 const CHROME_PATH = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const browser = await chromium.launch({
@@ -534,7 +536,52 @@ async function checkGarbledNameFallback() {
   await page.close();
 }
 
+async function checkAboutPage() {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    deviceScaleFactor: 1,
+  });
+  await page.goto(`${BASE_URL}/about/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-counter-value]').length >= 4,
+    null,
+    { timeout: 20000 },
+  );
+
+  const title = await page.title();
+  check('About page has its own SEO title', /About Ampo/.test(title), title);
+  const expected = [
+    networkStats.stations,
+    networkStats.chargerUnits,
+    networkStats.connectors,
+    networkStats.hotels,
+  ];
+  const counters = await page.locator('[data-counter-value]')
+    .evaluateAll(nodes => nodes.map(node => Number(node.dataset.counterValue)));
+  check('About page shows the network snapshot counters',
+    JSON.stringify(counters) === JSON.stringify(expected), JSON.stringify(counters));
+
+  await page.waitForFunction(() => {
+    const nodes = [...document.querySelectorAll('[data-counter-value]')];
+    return nodes.length === 4 && nodes.every(node => {
+      const visible = node.querySelector('[aria-hidden="true"]')?.textContent?.replace(/\D/g, '') ?? '';
+      return visible === node.dataset.counterValue;
+    });
+  }, null, { timeout: 8000 });
+  check('About counters finish at their snapshot values', true, JSON.stringify(expected));
+
+  await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+  const aboutLink = page.locator('footer').first().getByRole('link', { name: /About Ampo/ });
+  check('Footer exposes an About Ampo link', (await aboutLink.count()) === 1);
+  await aboutLink.click();
+  await page.waitForURL(/\/about\/?$/, { timeout: 15000 });
+  check('Footer About link opens the About page', /\/about/.test(page.url()), page.url());
+  await page.close();
+}
+
 try {
+  await checkAboutPage();
   await checkPlacePicker();
   await checkSearchCentre();
   await checkHeaderHomeUsesCurrentLocation();

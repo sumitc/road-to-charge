@@ -28,6 +28,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const REGISTRY_PATH = path.join(ROOT, 'src/data/seoPages.json');
 const HOTELS_PATH = path.join(ROOT, 'src/data/hotels-ev.index.generated.json');
 const STATIONS_PATH = path.join(ROOT, 'src/data/stations-seo.generated.json');
+const STATS_PATH = path.join(ROOT, 'src/data/network-stats.generated.json');
 const SITE = 'https://ampo.vercel.app';
 const DIST_INDEX = path.join(ROOT, 'dist/index.html');
 const ROUTES_OUT = path.join(os.tmpdir(), 'ampo-seo-vercel-routes.json');
@@ -505,7 +506,7 @@ function sitemapXml(entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-function llmsTxt(registry, hotels, stations) {
+function llmsTxt(registry, hotels, stations, networkStats) {
   const lines = [
     '# Ampo',
     '',
@@ -518,6 +519,7 @@ function llmsTxt(registry, hotels, stations) {
     '## Key pages',
     '',
     `- [Ampo home](${SITE}/)`,
+    `- [About Ampo](${SITE}/about/)`,
     `- [All EV hotels](${SITE}/hotels/)`,
     ...registry.hubPages.map(page => `- [${page.h1}](${SITE}${page.path})`),
     '',
@@ -531,6 +533,7 @@ function llmsTxt(registry, hotels, stations) {
     '',
     `The local hotel index contains ${hotels.length} source-attributed hotels with nearby public chargers.`,
     `The quality-gated station index contains ${stations.length} source-attributed public chargers with their own canonical /station/<id> pages.`,
+    `The full network snapshot contains ${networkStats.stations.toLocaleString('en-IN')} EV stations, ${networkStats.chargerUnits.toLocaleString('en-IN')} charger units, ${networkStats.connectors.toLocaleString('en-IN')} connectors and ${networkStats.hotels.toLocaleString('en-IN')} indexed stays.`,
     '',
     '## Example station pages',
     '',
@@ -581,10 +584,11 @@ async function validate(registry, hotels, stations) {
 }
 
 async function main() {
-  const [registry, hotels, stations, assets] = await Promise.all([
+  const [registry, hotels, stations, networkStats, assets] = await Promise.all([
     fs.readFile(REGISTRY_PATH, 'utf8').then(JSON.parse),
     fs.readFile(HOTELS_PATH, 'utf8').then(JSON.parse),
     fs.readFile(STATIONS_PATH, 'utf8').then(JSON.parse),
+    fs.readFile(STATS_PATH, 'utf8').then(JSON.parse),
     readAssetTags(),
   ]);
   await validate(registry, hotels.hotels, stations.stations);
@@ -643,6 +647,35 @@ async function main() {
       assets,
     }));
   }
+
+  const count = value => new Intl.NumberFormat('en-IN').format(value);
+  await write('about/index.html', shell({
+    title: 'About Ampo | Mapping India’s growing EV charging network',
+    description:
+      'Ampo helps drivers discover India’s growing EV charging network, the apps that operate it, and the hotels and venues that make each stop useful.',
+    canonical: '/about/',
+    h1: 'Make India’s growing EV network easy to find — and easy to build around.',
+    intro: 'Ampo maps real public chargers, the apps and providers that operate them, and the hotels and venues around them. Proximity is never presented as on-site charging.',
+    bullets: [
+      `${count(networkStats.stations)} EV charging stations mapped across India`,
+      `${count(networkStats.chargerUnits)} charger units and ${count(networkStats.connectors)} connectors enlisted`,
+      `${count(networkStats.hotels)} stays indexed across ${count(networkStats.areas)} areas`,
+      'Real sources and honest evidence for every claim',
+    ],
+    links: [
+      { href: '/', label: 'Find chargers' },
+      { href: '/hotels/', label: 'Find stays near chargers' },
+    ],
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      name: 'About Ampo',
+      url: `${SITE}/about/`,
+      description: 'How Ampo maps India’s EV charging network and the services around it.',
+      publisher: { '@type': 'Organization', name: 'Ampo' },
+    },
+    assets,
+  }));
 
   const hotelListLinks = [
     { href: '/', label: 'Find public chargers' },
@@ -716,6 +749,7 @@ async function main() {
     ...registry.searchPages.map(page => ({ loc: searchUrl(page) })),
     ...registry.routePages.map(page => ({ loc: routeUrl(page) })),
     ...registry.hubPages.map(page => ({ loc: page.path })),
+    { loc: '/about/', lastmod: String(networkStats.generatedAt).slice(0, 10) },
     { loc: '/hotels/' },
     ...hotels.hotels.map(hotel => ({ loc: `/hotels/${hotel.id}/`, lastmod: String(hotel.provenance?.retrievedAt ?? hotels.generatedAt).slice(0, 10) })),
     ...stations.stations.map(station => ({
@@ -724,7 +758,7 @@ async function main() {
     })),
   ];
   await write('sitemap.xml', sitemapXml(sitemapEntries));
-  await write('llms.txt', llmsTxt(registry, hotels.hotels, stations.stations));
+  await write('llms.txt', llmsTxt(registry, hotels.hotels, stations.stations, networkStats));
 
   const queryRoutes = routes.filter(route => route.has?.length).length;
   console.log(`${distMode ? 'dist' : 'public'} SEO pages generated: ${sitemapEntries.length} sitemap URLs (${stations.stations.length} station shells), ${queryRoutes} query routes`);

@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-11-28T20:22:17.840Z",
+  "stations": 29401,
+  "chargerUnits": 39692,
+  "connectors": 44630,
+  "hotels": 986,
+  "areas": 40,
+  "stationSources": [
+    {
+      "source": "EV Public Charging Stations Data till 26th October 2025",
+      "stations": 29215
+    },
+    {
+      "source": "Google Places API (New)",
+      "stations": 186
+    }
+  ]
+}

@@ -431,6 +431,10 @@
       "dest": "/station/$1.html"
     },
     {
+      "src": "^/about/?$",
+      "dest": "/about/index.html"
+    },
+    {
       "handle": "filesystem"
     },
     {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Github, Loader2, MessageSquarePlus, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -111,6 +112,12 @@ export const SiteFooter: React.FC = () => {
             </div>
           </DialogContent>
         </Dialog>
+        <Link
+          to="/about/"
+          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+        >
+          About Ampo
+        </Link>
         <a
           href="https://github.com/sumitc/road-to-charge"
           target="_blank"

@@ -18,6 +18,7 @@ const StationDetail = lazy(() => import("./pages/StationDetail"));
 const SeoHubPage = lazy(() => import("./components/SeoHubPage"));
 const HotelsPage = lazy(() => import("./pages/HotelsPage"));
 const HotelDetailPage = lazy(() => import("./pages/HotelDetailPage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
 
 const queryClient = new QueryClient();
 
@@ -45,6 +46,8 @@ const App = () => (
               path="/saved"
               element={<AppTabPage tab="favourites" title="Saved charging stations | Ampo" />}
             />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/about/" element={<AboutPage />} />
             <Route path="/station/:id" element={<StationDetail />} />
             <Route path="/ev-charging/:slug" element={<SeoHubPage />} />
             <Route path="/hotels" element={<HotelsPage />} />

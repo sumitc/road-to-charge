@@ -135,7 +135,7 @@ async function checkStaticAssets() {
   const registry = JSON.parse(await fs.readFile('src/data/seoPages.json', 'utf8'));
   const hotels = JSON.parse(await fs.readFile('src/data/hotels-ev.index.generated.json', 'utf8'));
   const stations = JSON.parse(await fs.readFile('src/data/stations-seo.generated.json', 'utf8'));
-  const expectedUrls = 2 + registry.searchPages.length + registry.routePages.length
+  const expectedUrls = 3 + registry.searchPages.length + registry.routePages.length
     + registry.hubPages.length + hotels.hotels.length + stations.stations.length;
   check('sitemap includes all generated pages', urlCount === expectedUrls, `${urlCount}/${expectedUrls} URLs`);
   check('sitemap XML-escapes canonical query URLs',
@@ -143,11 +143,16 @@ async function checkStaticAssets() {
   check('sitemap includes hotel detail pages', sitemap.includes('<loc>https://ampo.vercel.app/hotels/google-'));
   check('sitemap includes quality-gated station detail pages',
     sitemap.includes('<loc>https://ampo.vercel.app/station/'));
+  check('sitemap includes the About page',
+    sitemap.includes('<loc>https://ampo.vercel.app/about/</loc>'));
 
   const llms = await fetch(`${BASE_URL}/llms.txt`).then(r => r.text());
   check('llms.txt points to canonical Ampo URLs',
     llms.includes('Canonical site: https://ampo.vercel.app') && llms.includes('?from=Hyderabad&amp;to=') === false
       && llms.includes('?from=Hyderabad&to=Bengaluru'));
+  check('llms.txt links the About page and network snapshot',
+    llms.includes('[About Ampo](https://ampo.vercel.app/about/)')
+      && llms.includes('full network snapshot contains 29,401 EV stations'));
 
   const shell = await fs.readFile('dist/seo/search/delhi.html', 'utf8');
   check('curated shell has a unique static title/canonical',
@@ -157,6 +162,14 @@ async function checkStaticAssets() {
   check('static shell JSON-LD is marked for hydration cleanup',
     shell.includes('data-ampo-seo="static"'));
 
+  const aboutShell = await fs.readFile('dist/about/index.html', 'utf8');
+  check('About shell carries the canonical mission and network counters',
+    aboutShell.includes('<title>About Ampo | Mapping India’s growing EV charging network</title>')
+      && aboutShell.includes('href="https://ampo.vercel.app/about/"')
+      && aboutShell.includes('29,401 EV charging stations mapped across India')
+      && aboutShell.includes('39,692 charger units and 44,630 connectors enlisted')
+      && aboutShell.includes('986 stays indexed across 40 areas'));
+
   const config = JSON.parse(await fs.readFile('vercel.json', 'utf8'));
   const queryRoutes = (config.routes ?? []).filter(r => r.has?.length);
   const fsHandleAt = (config.routes ?? []).findIndex(r => r.handle === 'filesystem');
@@ -164,7 +177,7 @@ async function checkStaticAssets() {
   // curated query URLs would silently serve the generic shell.
   check('vercel.json keeps curated query routes ahead of filesystem and SPA fallback',
     queryRoutes.length === 34
-      && fsHandleAt === 35
+      && fsHandleAt === 36
       && (config.routes ?? []).at(-1)?.src === '/(.*)'
       && (config.rewrites ?? []).length === 0
       && config.crons?.length === 2,
@@ -174,6 +187,11 @@ async function checkStaticAssets() {
   check('vercel.json maps clean station URLs to static shells before SPA fallback',
     stationRouteIndex === 34 && stationRouteIndex < fsHandleAt,
     `station route at ${stationRouteIndex}, filesystem at ${fsHandleAt}`);
+  const aboutRouteIndex = (config.routes ?? []).findIndex(route =>
+    route.src === '^/about/?$' && route.dest === '/about/index.html');
+  check('vercel.json serves the About shell before SPA fallback',
+    aboutRouteIndex >= 0 && aboutRouteIndex < fsHandleAt,
+    `about route at ${aboutRouteIndex}, filesystem at ${fsHandleAt}`);
 
   const station = stations.stations[0];
   const stationShell = await fs.readFile(`dist/station/${station.id}.html`, 'utf8');

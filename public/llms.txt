@@ -9,6 +9,7 @@ Station data is point-in-time. Always open Ampo for current details.
 ## Key pages
 
 - [Ampo home](https://ampo.vercel.app/)
+- [About Ampo](https://ampo.vercel.app/about/)
 - [All EV hotels](https://ampo.vercel.app/hotels/)
 - [EV charging stations near me](https://ampo.vercel.app/ev-charging/ev-charging-near-me/)
 - [Fast EV charging stations near me](https://ampo.vercel.app/ev-charging/ev-fast-charging-near-me/)
@@ -50,6 +51,7 @@ Station data is point-in-time. Always open Ampo for current details.
 
 The local hotel index contains 986 source-attributed hotels with nearby public chargers.
 The quality-gated station index contains 5661 source-attributed public chargers with their own canonical /station/<id> pages.
+The full network snapshot contains 29,401 EV stations, 39,692 charger units, 44,630 connectors and 986 indexed stays.
 
 ## Example station pages
 
