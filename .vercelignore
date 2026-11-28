@@ -6,6 +6,16 @@ node_modules
 local-review-screenshots
 public/station
 
+# Licensed OTA content and booking maps — local-only until attribution/terms are reviewed.
+src/data/hotels.expedia.json
+src/data/hotels.agoda-demand.json
+src/data/hotels.booking-demand.json
+scripts/expedia-booking-map*.json
+scripts/expedia-content*.json
+scripts/partner-booking-map*.json
+scripts/agoda-content*.json
+scripts/booking-content*.json
+
 # Local-only hotel research artifacts — intentionally untracked and never deployed.
 public/hotels/amazing-new-water-vu-balboa-peninsula-ev-charge.jpg
 public/hotels/radisson-blu-bengaluru-outer-ring-road.jpg
@@ -16,3 +26,10 @@ public/hotels/the-retreat-hotel-mumbai.jpg
 scripts/scrape-hotels.mjs
 src/data/hotels.generated.json
 src/data/hotels.seed.json
+
+# R74 partner-source scaffolding stays local until licensed content is approved.
+server/lib/hotelSources/
+scripts/sync-expedia-hotel-content.mjs
+scripts/sync-partner-hotel-content.mjs
+tests/expedia-hotel-source-smoke.mjs
+tests/partner-hotel-source-smoke.mjs
