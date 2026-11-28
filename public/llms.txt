@@ -48,7 +48,7 @@ Station data is point-in-time. Always open Ampo for current details.
 - [EV road trip from Delhi to Jaipur](https://ampo.vercel.app/?from=Delhi&to=Jaipur)
 - [EV road trip from Bengaluru to Mysuru](https://ampo.vercel.app/?from=Bengaluru&to=Mysuru)
 
-The local hotel index contains 370 source-attributed hotels with nearby public chargers.
+The local hotel index contains 986 source-attributed hotels with nearby public chargers.
 The quality-gated station index contains 5661 source-attributed public chargers with their own canonical /station/<id> pages.
 
 ## Example station pages

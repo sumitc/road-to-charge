@@ -24,6 +24,7 @@ import { HOTEL_DISCOVERY_QUEUE_PREFIX } from '../server/lib/hotelDiscoveryQueue.
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = path.join(ROOT, 'src/data/hotels.discovered.json');
+const INDEX = path.join(ROOT, 'src/data/hotels-ev.index.generated.json');
 const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,}$/;
 
 const argv = process.argv.slice(2);
@@ -153,8 +154,13 @@ async function main() {
     hotels: [],
     areas: [],
   });
-  const knownPlaces = new Set((existing.hotels || [])
-    .map(hotel => hotel.provenance?.placeId).filter(Boolean));
+  // The seed index is rebuilt from Google on every pass. Skip its exact Place
+  // IDs here so the durable discovered file holds only genuinely new rows.
+  const shippedIndex = await readJson(INDEX, { hotels: [] });
+  const knownPlaces = new Set([
+    ...(existing.hotels || []).map(hotel => hotel.provenance?.placeId).filter(Boolean),
+    ...(shippedIndex.hotels || []).map(hotel => hotel.provenance?.placeId).filter(Boolean),
+  ]);
   const knownAreaPlaces = new Set((existing.areas || [])
     .map(area => area.placeId).filter(Boolean));
   const newHotels = [];
