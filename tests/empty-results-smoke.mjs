@@ -17,6 +17,10 @@ const DETAIL_HOTEL = HOTEL_INDEX.hotels.find(hotel => /park continental/i.test(h
 const PHOTO_HOTEL = DETAIL_HOTEL.photo?.reference
   ? DETAIL_HOTEL
   : HOTEL_INDEX.hotels.find(hotel => hotel.photo?.reference) ?? HOTEL_INDEX.hotels[0];
+const CHARGER_PHOTO_HOTEL = HOTEL_INDEX.hotels.find(hotel =>
+  hotel.photo?.reference && hotel.ev.nearbyChargerSources?.some(charger => charger.photoRefs?.length));
+const CHARGER_PHOTO_REF = CHARGER_PHOTO_HOTEL?.ev.nearbyChargerSources
+  .find(charger => charger.photoRefs?.length)?.photoRefs[0];
 const DISCOVERED_NEAREST = {
   ...(DETAIL_HOTEL.ev.nearestCharger ?? {}),
   placeId: 'test-zeon-charger',
@@ -28,6 +32,7 @@ const DISCOVERED_NEAREST = {
   source: 'Google Places API (New)',
   sourceKind: 'google',
   connectors: [],
+  photoRefs: ['places/TESTZEON0001/photos/TESTPHOTO'],
 };
 const DISCOVERED_HOTEL = {
   ...DETAIL_HOTEL,
@@ -88,6 +93,7 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
+const photoRefRequests = [];
 
 async function newPage({ withRoute = false } = {}) {
   const context = await browser.newContext({
@@ -187,11 +193,15 @@ async function newPage({ withRoute = false } = {}) {
     contentType: 'application/json',
     body: JSON.stringify({ distances: [] }),
   }));
-  await page.route('**/api/place-photo?**', route => route.fulfill({
-    status: 200,
-    contentType: 'image/gif',
-    body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
-  }));
+  await page.route('**/api/place-photo?**', route => {
+    const ref = new URL(route.request().url()).searchParams.get('ref') ?? '';
+    if (ref) photoRefRequests.push(ref);
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/gif',
+      body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+    });
+  });
   await page.route('**/api/station-reviews?placeId=**', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -621,10 +631,40 @@ async function checkHotelDiscovery() {
   check('discovered detail keeps the exact Google Maps source',
     (await page.locator('[data-hotel-maps-link]').getAttribute('href')) === DISCOVERED_HOTEL.sourceUrl);
 
+  photoRefRequests.length = 0;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await heading.waitFor({ timeout: 20000 });
   check('discovered detail survives a reload through its exact Place ID',
     await page.getByRole('heading', { name: DISCOVERED_HOTEL.name }).isVisible());
+  const chargerImage = page.locator('#chargers img[src^="/api/place-photo?ref="]').first();
+  await chargerImage.waitFor({ timeout: 15000 });
+  const chargerImageRef = new URL(
+    await chargerImage.getAttribute('src') ?? '',
+    BASE_URL,
+  ).searchParams.get('ref');
+  check('discovered hotel charger card uses its Google photo',
+    decodeURIComponent(chargerImageRef ?? '') === DISCOVERED_NEAREST.photoRefs[0],
+    chargerImageRef ?? '');
+  check('hotel charger photo is served through the existing proxy',
+    photoRefRequests.includes(DISCOVERED_NEAREST.photoRefs[0]),
+    photoRefRequests.join(', '));
+  await context.close();
+}
+
+async function checkCuratedHotelChargerPhoto() {
+  const { page, context } = await newPage();
+  photoRefRequests.length = 0;
+  await page.goto(new URL(`/hotels/${CHARGER_PHOTO_HOTEL.id}`, BASE_URL).toString(), { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-hotel-maps-link]').waitFor({ timeout: 20000 });
+  const chargerImage = page.locator('#chargers img[src^="/api/place-photo?ref="]').first();
+  await chargerImage.waitFor({ timeout: 15000 });
+  const ref = new URL(await chargerImage.getAttribute('src') ?? '', BASE_URL).searchParams.get('ref');
+  check('curated hotel charger card uses a real Google photo',
+    decodeURIComponent(ref ?? '') === CHARGER_PHOTO_REF,
+    `${CHARGER_PHOTO_HOTEL.name}: ${ref ?? ''}`);
+  check('curated hotel charger photo loads through the existing proxy',
+    photoRefRequests.includes(CHARGER_PHOTO_REF),
+    photoRefRequests.join(', '));
   await context.close();
 }
 
@@ -670,6 +710,7 @@ async function checkRoute() {
 try {
   await checkHotels();
   await checkHotelDiscovery();
+  await checkCuratedHotelChargerPhoto();
   await checkSearch();
   await checkRoute();
 } finally {

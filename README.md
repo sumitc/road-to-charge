@@ -115,6 +115,15 @@ npm run hotels:rebuild           # merge into the generated index and rebuild SE
 
 Each anchor sweeps up to 20 real Google lodging places within 10 km, keeps only rows with property-specific on-site text or a real public charger within 2.5 km, and merges them by exact Google Place ID. Proximity never becomes an on-site claim; PlugShare/OTA scraping, copied reviews, and guessed URLs are not used. Deploy after the rebuild so the new static hotel pages and sitemap URLs go live.
 
+`npm run hotels:rebuild` now runs the full local pipeline in the correct order: base Google seed → multi-source charger enrichment (DB + OSM + optional OCM) → Google charger-photo backfill → SEO shells/sitemap. This avoids the old gotcha where a bare rebuild silently dropped enrichment and photos.
+
+```bash
+npm run hotels:rebuild
+npm run test:hotel-evidence
+```
+
+`npm run hotels:photos` can be run on its own after a discovery drain to fetch Place Details photos for charger Place IDs that `places:searchNearby` returned without photos. It caches results for 30 days, updates both the generated index and `hotels.discovered.json`, and never guesses an image. Exact charger photos are only stored when Google returns them for that same Place ID; rows without a real photo keep the honest placeholder, and nearby-landmark fallback photos keep their `photoSource` disclosure.
+
 ## Mobile app (Capacitor)
 
 `capacitor.config.ts` uses app ID `com.ampo.evcharging`, app name `Ampo`, and loads

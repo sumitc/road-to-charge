@@ -40,7 +40,35 @@ const CHARGER_MASK = [
   'places.location',
   'places.googleMapsUri',
   'places.types',
+  'places.photos.name',
+  'places.photos.widthPx',
+  'places.photos.heightPx',
 ].join(',');
+
+/** Rank Places photos by resolution/shape so card thumbnails show the site, not a poster. */
+function chargerPhotoRefs(photos: GooglePlace['photos']): string[] | undefined {
+  const score = (photo: NonNullable<GooglePlace['photos']>[number]) => {
+    const width = photo.widthPx ?? 0;
+    const height = photo.heightPx ?? 0;
+    if (width <= 0 || height <= 0) return 0;
+    const ratio = width / height;
+    let value = 0;
+    if (width >= 1200) value += 3;
+    else if (width >= 800) value += 2;
+    else if (width >= 640) value += 1;
+    if (ratio >= 1.15 && ratio <= 2.2) value += 3;
+    else if (ratio >= 0.85 && ratio < 1.15) value += 1;
+    else if (ratio < 0.65 || ratio > 2.8) value -= 3;
+    return value;
+  };
+  const refs = (photos ?? [])
+    .filter(photo => Boolean(photo.name))
+    .map(photo => ({ name: photo.name!, score: score(photo) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(photo => photo.name);
+  return refs.length ? refs : undefined;
+}
 
 const LODGING_TYPES = new Set([
   'lodging', 'hotel', 'resort_hotel', 'extended_stay_hotel', 'motel', 'guest_house',
@@ -93,7 +121,7 @@ type GooglePlace = {
   priceLevel?: string;
   types?: string[];
   editorialSummary?: { text?: string };
-  photos?: Array<{ name?: string }>;
+  photos?: Array<{ name?: string; widthPx?: number; heightPx?: number }>;
 };
 
 export type HotelDiscoveryAnchor = {
@@ -317,6 +345,7 @@ function toChargers(place: GooglePlace, nearby: GooglePlace[]): Charger[] {
         source: 'Google Places API (New)',
         sourceKind: 'google' as const,
         connectors: connectorsFromName(name),
+        photoRefs: chargerPhotoRefs(charger.photos),
       };
     })
     .filter(charger => Number.isFinite(charger.distanceMeters) && charger.distanceMeters <= RADIUS_METERS)

@@ -21,5 +21,5 @@ export function photoSourceLabel(source?: PlaceDetails['photoSource']): string |
   const distance = source.distanceMeters >= 1000
     ? `${(source.distanceMeters / 1000).toFixed(1)} km`
     : `${source.distanceMeters} m`;
-  return `Nearby ${kind} · ${distance}`;
+  return `Photo from a nearby ${kind} · ${distance}`;
 }

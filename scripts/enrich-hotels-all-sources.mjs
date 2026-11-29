@@ -111,7 +111,9 @@ async function fetchDbChargers() {
     const rows = await sql`
       SELECT id::text AS id, station_name, address, provider,
              latitude::float8 AS lat, longitude::float8 AS lng,
-             connector_types, source_name
+             connector_types, source_name,
+             photo_references[1:1] AS photo_references,
+             place_details->'photoSource' AS photo_source
       FROM public.ev_charging_stations
       WHERE latitude IS NOT NULL AND longitude IS NOT NULL
     `;
@@ -125,6 +127,10 @@ async function fetchDbChargers() {
       lng: row.lng,
       sourceUrl: `https://ampo.vercel.app/station/${row.id}`,
       connectorValues: row.connector_types,
+      photoRefs: Array.isArray(row.photo_references)
+        ? row.photo_references.filter(ref => typeof ref === 'string' && ref.startsWith('places/'))
+        : undefined,
+      photoSource: row.photo_source && typeof row.photo_source === 'object' ? row.photo_source : undefined,
       text: [row.station_name, row.address].filter(Boolean).join(' — '),
     }));
   } finally {
@@ -212,6 +218,12 @@ async function fetchOcmChargers() {
   return { chargers, skipped: null };
 }
 
+function cleanPhotoRefs(value) {
+  if (!Array.isArray(value)) return undefined;
+  const refs = value.filter(ref => typeof ref === 'string' && ref.startsWith('places/')).slice(0, 3);
+  return refs.length ? refs : undefined;
+}
+
 function toCharger(candidate, hotelPoint) {
   return {
     placeId: candidate.sourceKind === 'google' ? candidate.id : '',
@@ -224,6 +236,10 @@ function toCharger(candidate, hotelPoint) {
     sourceUrl: candidate.sourceUrl,
     mentionsHotel: mentionsHotel(candidate.text, candidate.hotelName),
     connectors: canonicalConnectors(candidate.connectorValues),
+    photoRefs: cleanPhotoRefs(candidate.photoRefs),
+    photoSource: candidate.photoSource && typeof candidate.photoSource === 'object'
+      ? candidate.photoSource
+      : undefined,
   };
 }
 
@@ -262,6 +278,8 @@ async function main() {
       lng: charger.location.lng,
       sourceUrl: charger.sourceUrl,
       connectorValues: charger.connectors || [],
+      photoRefs: charger.photoRefs,
+      photoSource: charger.photoSource,
       text: charger.name,
     }));
     const nearby = [...googleCandidates, ...allSources]

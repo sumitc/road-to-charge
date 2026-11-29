@@ -13,6 +13,16 @@ export type Charger = {
   /** Canonical connector filter values from the source (if available). */
   connectors?: string[];
   googleConnectorTypes?: string[];
+  /** Google Places photo refs for this charger, ranked best-first. */
+  photoRefs?: string[];
+  /** Present when the photo came from a nearby landmark, not the charger itself. */
+  photoSource?: {
+    name: string;
+    kind: string;
+    distanceMeters: number;
+    placeId?: string;
+    note: string;
+  };
 };
 
 export type SourceLink = {

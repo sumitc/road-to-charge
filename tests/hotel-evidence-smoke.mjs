@@ -57,6 +57,23 @@ check('chargers are enriched from the Ampo station DB',
   && index.hotels.some(hotel => (hotel.ev.nearbyChargerSources ?? []).some(charger => charger.sourceKind === 'db')),
   JSON.stringify(index.coverage?.chargerSourceRows ?? {}));
 
+const chargerRows = index.hotels.flatMap(hotel => hotel.ev.nearbyChargerSources ?? []);
+const photoRows = chargerRows.filter(charger => charger.photoRefs?.length);
+check('every hotel charger row has a real Google photo reference',
+  chargerRows.length > 0
+  && photoRows.length === chargerRows.length
+  && photoRows.every(charger => charger.photoRefs.every(ref => ref.startsWith('places/'))),
+  `${photoRows.length}/${chargerRows.length} charger rows with photos`);
+
+check('landmark fallback photos stay disclosed',
+  photoRows.filter(charger => charger.photoSource).every(charger =>
+    charger.photoSource.name
+    && charger.photoSource.kind
+    && charger.photoSource.note
+    && Number.isFinite(charger.photoSource.distanceMeters)
+    && charger.photoSource.distanceMeters <= 1000),
+  `${photoRows.filter(charger => charger.photoSource).length} disclosed rows`);
+
 if (failures > 0) {
   console.error(`${failures} hotel evidence check(s) failed`);
   process.exit(1);

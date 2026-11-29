@@ -17,16 +17,19 @@ const lodging = Array.from({ length: 25 }, (_, index) => ({
   types: ['lodging', 'hotel'],
 }));
 
+const chargerPhotoRef = 'places/TESTCHARGER0001/photos/TESTPHOTO';
 const charger = {
   id: 'TESTCHARGER0001',
   displayName: { text: 'Test EV Charging Station' },
   location: { latitude: 15.2401, longitude: 73.9271 },
   googleMapsUri: 'https://www.google.com/maps/place/?q=place_id:TESTCHARGER0001',
   types: ['electric_vehicle_charging_station'],
+  photos: [{ name: chargerPhotoRef, widthPx: 1600, heightPx: 900 }],
 };
 
 let lodgingCalls = 0;
 let chargerCalls = 0;
+let chargerFieldMask = '';
 globalThis.fetch = async (url, init) => {
   const target = String(url);
   const body = init?.body ? JSON.parse(init.body) : {};
@@ -45,6 +48,7 @@ globalThis.fetch = async (url, init) => {
     }
     if (body.includedTypes?.[0] === 'electric_vehicle_charging_station') {
       chargerCalls += 1;
+      chargerFieldMask = init?.headers?.['X-Goog-FieldMask'] ?? '';
       return Response.json({ places: [charger] });
     }
   }
@@ -72,6 +76,13 @@ assert.ok(
 assert.ok(
   result.hotels.every(hotel => hotel.provenance.placeId.startsWith('TESTHOTEL')),
   'every row must keep its exact Google Place ID'
+);
+assert.ok(chargerFieldMask.includes('places.photos.name'),
+  `charger lookups must request photos: ${chargerFieldMask}`);
+assert.ok(
+  result.hotels.every(hotel => hotel.ev.nearbyChargerSources?.some(
+    nearby => nearby.photoRefs?.includes(chargerPhotoRef))),
+  'charger photos must survive into hotel charger rows'
 );
 
 const anchor = {

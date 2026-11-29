@@ -45,6 +45,8 @@ function chargerToStation(charger: Charger): ChargingStation {
     status: 'unknown',
     connectorTypes: charger.connectors ?? [],
     googlePlaceId: charger.placeId || undefined,
+    photoRefs: charger.photoRefs,
+    placeDetails: charger.photoSource ? { photoSource: charger.photoSource } : undefined,
     sourceName: charger.source || charger.sourceKind || 'mapped source',
     sourceUrl: charger.sourceUrl,
     mapsLink: charger.sourceUrl,

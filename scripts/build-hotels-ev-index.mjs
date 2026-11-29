@@ -71,7 +71,35 @@ const CHARGER_MASK = [
   'places.location',
   'places.googleMapsUri',
   'places.types',
+  'places.photos.name',
+  'places.photos.widthPx',
+  'places.photos.heightPx',
 ].join(',');
+
+/** Same resolution/shape proxy used by station enrichment, kept local to this script. */
+function chargerPhotoRefs(photos) {
+  const score = photo => {
+    const width = photo.widthPx ?? 0;
+    const height = photo.heightPx ?? 0;
+    if (width <= 0 || height <= 0) return 0;
+    const ratio = width / height;
+    let value = 0;
+    if (width >= 1200) value += 3;
+    else if (width >= 800) value += 2;
+    else if (width >= 640) value += 1;
+    if (ratio >= 1.15 && ratio <= 2.2) value += 3;
+    else if (ratio >= 0.85 && ratio < 1.15) value += 1;
+    else if (ratio < 0.65 || ratio > 2.8) value -= 3;
+    return value;
+  };
+  const refs = (photos || [])
+    .filter(photo => photo?.name)
+    .map(photo => ({ name: photo.name, score: score(photo) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(photo => photo.name);
+  return refs.length ? refs : undefined;
+}
 
 const LODGING_TYPES = new Set([
   'lodging', 'hotel', 'resort_hotel', 'extended_stay_hotel', 'motel', 'guest_house',
@@ -290,7 +318,7 @@ async function buildHotel(place, area, { key, retrievedAt, officialEvidence }) {
   let chargerData;
   try {
     chargerData = await cachedJson(
-      `searchNearby:v1:${Number(position.latitude).toFixed(5)},${Number(position.longitude).toFixed(5)}:${radiusMeters}:${chargerLimit}`,
+      `searchNearby:v2:${Number(position.latitude).toFixed(5)},${Number(position.longitude).toFixed(5)}:${radiusMeters}:${chargerLimit}`,
       () => googlePost('places:searchNearby', {
         includedTypes: ['electric_vehicle_charging_station'],
         maxResultCount: chargerLimit,
@@ -319,6 +347,7 @@ async function buildHotel(place, area, { key, retrievedAt, officialEvidence }) {
       },
       distanceMeters: haversineMeters(position, charger.location),
       sourceUrl: mapsUrl(charger),
+      photoRefs: chargerPhotoRefs(charger.photos),
     }))
     .filter(charger => charger.placeId && Number.isFinite(charger.distanceMeters) && charger.distanceMeters <= radiusMeters)
     .sort((a, b) => a.distanceMeters - b.distanceMeters);
